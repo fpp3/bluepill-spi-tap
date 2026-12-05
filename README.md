@@ -1,4 +1,6 @@
-# BluePill SPI-Flash In-Circuit Programmer & Sniffer
+# bluepill-spi-tap
+
+In-circuit SPI Flash programmer (`flashrom serprog`) + passive DMA sniffer para **STM32F103C8T6 (Blue Pill)**.
 
 Firmware bare-metal (`libopencm3` + PlatformIO) para **STM32F103C8T6 (Blue Pill)** pensado para **retrofitting y desarrollo de firmware sobre memorias SPI NOR Flash (ej. Winbond W25X40 / W25Qxx de 3.3 V)** sin tener que sacar el chip del zócalo ni desoldar/desconectar cables en cada iteración.
 
@@ -101,7 +103,7 @@ pio run -t upload
 Verificá que Linux haya enumerado ambos puertos:
 
 ```bash
-./tools/spimux.py ports
+./tools/spitap.py ports
 ```
 
 ---
@@ -111,7 +113,7 @@ Verificá que Linux haya enumerado ambos puertos:
 ### 1. Monitor y consola de control (`/dev/ttyACM0`)
 
 ```bash
-./tools/spimux.py monitor
+./tools/spitap.py monitor
 # (o cualquier terminal serie: picocom /dev/ttyACM0, tio /dev/ttyACM0, etc.)
 ```
 
@@ -138,9 +140,9 @@ Sin cerrar el monitor de la otra terminal:
 
 ```bash
 # Usando el helper Python (autodetecta /dev/ttyACM1 por VID:PID):
-./tools/spimux.py probe
-./tools/spimux.py read backup_w25x40.bin
-./tools/spimux.py flash nuevo_firmware.bin
+./tools/spitap.py probe
+./tools/spitap.py read backup_w25x40.bin
+./tools/spitap.py flash nuevo_firmware.bin
 
 # O directo con flashrom:
 flashrom -p serprog:dev=/dev/ttyACM1:115200,spispeed=9M -c "W25X40" -w nuevo_firmware.bin
@@ -165,7 +167,7 @@ flashrom -p serprog:dev=/dev/ttyACM1:115200,spispeed=9M -c "W25X40" -w nuevo_fir
 │   └── systick.h           # Timer 1 ms y control LED PC13
 ├── src/                    # Implementaciones C bare-metal
 └── tools/
-    └── spimux.py           # Helper CLI en Python (sin dependencias externas)
+    └── spitap.py           # Helper CLI en Python (sin dependencias externas)
 ```
 
 ---

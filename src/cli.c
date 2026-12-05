@@ -18,7 +18,7 @@ static bool   s_last_was_cr = false;
 
 static void print_prompt(void)
 {
-    usb_cdc_puts(CDC_PORT_CLI, "spimux> ");
+    usb_cdc_puts(CDC_PORT_CLI, "spitap> ");
 }
 
 static void print_banner(void)

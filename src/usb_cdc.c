@@ -382,10 +382,10 @@ static const struct usb_config_descriptor s_config_desc = {
 
 static const char *s_usb_strings[] = {
     "RetroFitLab",
-    "BluePill SPI-MUX (CLI + Serprog)",
+    "BluePill SPI-Tap (CLI + Serprog)",
     s_serial_str,
-    "SPI-MUX Console & Sniffer",
-    "SPI-MUX Flashrom Serprog",
+    "SPI-Tap Console & Sniffer",
+    "SPI-Tap Flashrom Serprog",
 };
 
 /* ============================================================================

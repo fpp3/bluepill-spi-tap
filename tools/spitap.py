@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """
-Helper CLI for BluePill SPI-MUX (Camino B: Dual USB CDC CLI/Sniffer + flashrom serprog).
+Host CLI helper for bluepill-spi-tap (Dual USB CDC CLI/Sniffer + flashrom serprog).
 Zero external Python dependencies (uses standard library + termios).
 
 Examples:
-  ./tools/spimux.py ports
-  ./tools/spimux.py cmd "status"
-  ./tools/spimux.py cmd "flash probe"
-  ./tools/spimux.py cmd "mux a"
-  ./tools/spimux.py cmd "mux b"
-  ./tools/spimux.py monitor
-  ./tools/spimux.py flash build/firmware.bin
-  ./tools/spimux.py read backup_w25x40.bin
+  ./tools/spitap.py ports
+  ./tools/spitap.py cmd "status"
+  ./tools/spitap.py cmd "flash probe"
+  ./tools/spitap.py cmd "mux a"
+  ./tools/spitap.py cmd "mux b"
+  ./tools/spitap.py monitor
+  ./tools/spitap.py flash build/firmware.bin
+  ./tools/spitap.py read backup_w25x40.bin
 """
 
 import argparse
@@ -29,8 +29,8 @@ USB_VID = "1209"
 USB_PID = "0001"
 
 
-def find_spimux_ports():
-    """Find (cli_port, serprog_port) for BluePill SPI-MUX by USB VID:PID and interface number."""
+def find_spitap_ports():
+    """Find (cli_port, serprog_port) for bluepill-spi-tap by USB VID:PID and interface number."""
     cli_port = None
     serprog_port = None
 
@@ -91,7 +91,7 @@ def cmd_send(port, command, wait_s=0.35):
                 chunk = os.read(fd, 1024)
                 if chunk:
                     out.extend(chunk)
-                    if b"spimux> " in out:
+                    if b"spitap> " in out:
                         break
         sys.stdout.write(out.decode("utf-8", errors="replace"))
         sys.stdout.flush()
@@ -144,12 +144,12 @@ def run_flashrom(serprog_port, action, filename, chip, speed):
 
 
 def main():
-    p = argparse.ArgumentParser(description="BluePill SPI-MUX host helper")
+    p = argparse.ArgumentParser(description="bluepill-spi-tap host helper")
     p.add_argument("--cli-port", help="Override CLI/Sniffer port (default: auto)")
     p.add_argument("--serprog-port", help="Override serprog port (default: auto)")
     sub = p.add_subparsers(dest="subcmd", required=True)
 
-    sub.add_parser("ports", help="Detect BluePill SPI-MUX USB CDC ports")
+    sub.add_parser("ports", help="Detect bluepill-spi-tap USB CDC ports")
 
     p_cmd = sub.add_parser("cmd", help="Send a single CLI command to Port 0")
     p_cmd.add_argument("command", help="Command string (e.g. 'status', 'mux b', 'flash probe')")
@@ -171,7 +171,7 @@ def main():
     sp_probe.add_argument("--speed", default="4M", help="SPI clock speed (default: 4M)")
 
     args = p.parse_args()
-    auto_cli, auto_serprog = find_spimux_ports()
+    auto_cli, auto_serprog = find_spitap_ports()
     cli_port = args.cli_port or auto_cli
     serprog_port = args.serprog_port or auto_serprog
 
