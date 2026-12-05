@@ -2,7 +2,7 @@
 #define CONFIG_H
 
 #define FW_NAME                 "BluePill-SPITap"
-#define FW_VERSION              "1.0.0"
+#define FW_VERSION              "1.1.0"
 
 /* System clock (STM32F103C8T6 8 MHz HSE -> 72 MHz PLL) */
 #define SYSCLK_HZ               72000000UL
