@@ -31,4 +31,8 @@
 /* CLI line buffer */
 #define CLI_LINE_MAX            128U
 
+/* Persistent configuration storage (last 1 KB page of 64 KB STM32F103C8 Flash) */
+#define CFG_FLASH_PAGE_ADDR     0x0800FC00UL
+#define CFG_FLASH_PAGE_SIZE     1024U
+
 #endif /* CONFIG_H */

@@ -1,3 +1,4 @@
+#include "cfg_store.h"
 #include "cli.h"
 #include "jedec_decoder.h"
 #include "mux_ctrl.h"
@@ -44,7 +45,8 @@ int main(void)
     systick_init();
     led_init();
     spi_sniffer_init();
-    mux_init();       /* Boots safely in Mode A: SPI Hi-Z, Target running, Sniffer armed */
+    cfg_store_init(); /* Load persisted settings from Flash before driving pins */
+    mux_init();       /* Enters configured boot_mode cleanly */
     usb_cdc_init();   /* Pulses PA12 LOW for clean USB re-enumeration */
     serprog_init();
     cli_init();

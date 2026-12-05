@@ -1,4 +1,5 @@
 #include "cli.h"
+#include "cfg_store.h"
 #include "config.h"
 #include "jedec_decoder.h"
 #include "mux_ctrl.h"
@@ -36,9 +37,10 @@ static void print_help(void)
 {
     usb_cdc_puts(CDC_PORT_CLI,
         "Commands:\r\n"
-        "  status                  Show MUX, Reset, Sniffer & Serprog status\r\n"
+        "  status                  Show MUX, Reset, Sniffer, Serprog & Config status\r\n"
         "  mux a | b | off         Switch bus (a=Target/Sniff, b=Programmer, off=Hi-Z)\r\n"
         "  auto on | off           Auto-switch A<->B when flashrom runs on Port 1\r\n"
+        "  debug on | off          Verbose [SERPROG] event messages on CLI Port 0\r\n"
         "  rst hold | release      Manually hold/release TARGET_RST (PB10)\r\n"
         "  rst pulse [ms]          Reset-pulse the target board (default 50ms)\r\n"
         "  rst delay <ms>          Settle delay after asserting RST before Bus B\r\n"
@@ -51,27 +53,65 @@ static void print_help(void)
         "  flash id                Read JEDEC ID + SR1 (requires Mode B)\r\n"
         "  flash probe             Temp switch -> B, read JEDEC ID, return -> A\r\n"
         "  freq <hz>               Set SPI1 Master clock (281250..18000000 Hz)\r\n"
+        "  cfg show | save | load | reset   Manage persistent Flash configuration\r\n"
+        "  cfg boot a | b | off    Set startup MUX mode on power-up\r\n"
         "  help                    Show this help\r\n");
+}
+
+static void print_cfg_show(void)
+{
+    cfg_info_t ci;
+    cfg_store_get_info(&ci);
+
+    usb_cdc_printf(CDC_PORT_CLI,
+        "Persistent Config (Flash 0x%08lX):\r\n"
+        "  Storage      : %s (slot=%u/%u, seq=%lu)%s\r\n"
+        "  boot_mode    : %s\r\n"
+        "  rst_pol      : %s\r\n"
+        "  rst_delay    : %lu ms\r\n"
+        "  auto_serprog : %s\r\n"
+        "  debug_events : %s\r\n",
+        (unsigned long)CFG_FLASH_PAGE_ADDR,
+        ci.has_saved ? "SAVED" : "DEFAULTS (not saved yet)",
+        (unsigned)ci.slot_index,
+        (unsigned)ci.total_slots,
+        (unsigned long)ci.seq,
+        ci.dirty ? " [UNSAVED CHANGES]" : "",
+        mux_mode_name(mux_get_boot_mode()),
+        mux_rst_is_active_high() ? "high (Push-Pull)" : "low (Open-Drain)",
+        (unsigned long)mux_rst_get_settle_ms(),
+        mux_get_auto_serprog() ? "on" : "off",
+        mux_get_debug_events() ? "on" : "off");
+
+    usb_cdc_printf(CDC_PORT_CLI,
+        "  sniff        : %s (spi=%u, fmt=%s, rdsr_filter=%s)\r\n"
+        "  spi_freq     : %lu Hz\r\n",
+        mux_get_sniff_enabled() ? "on" : "off",
+        (unsigned)spi_sniffer_get_spi_mode(),
+        jedec_format_name(jedec_get_format()),
+        jedec_get_filter_rdsr() ? "on" : "off",
+        (unsigned long)spi_master_get_freq());
 }
 
 static void print_status(void)
 {
     sniff_stats_t st;
     serprog_stats_t sp;
+    cfg_info_t ci;
     spi_sniffer_get_stats(&st);
     serprog_get_stats(&sp);
+    cfg_store_get_info(&ci);
 
     usb_cdc_printf(CDC_PORT_CLI,
-        "MUX Mode     : %s\r\n"
-        "Auto Serprog : %s\r\n"
+        "MUX Mode     : %s (boot=%s)\r\n"
+        "Auto Serprog : %s | Debug Events: %s\r\n"
         "TARGET_RST   : %s (polarity=%s, settle=%lums)\r\n"
         "SPI1 Master  : %s (%lu Hz)\r\n"
-        "Sniffer      : %s (want=%s, mode=SPI%u, fmt=%s, hide_rdsr=%s)\r\n"
-        "Sniff Stats  : txns=%lu bytes=%lu dropped=%lu empty_cs=%lu resync=%lu\r\n"
-        "Serprog Stats: ops=%lu tx=%luB rx=%luB err=%lu\r\n"
-        "USB CLI Drops: %lu B\r\n",
+        "Sniffer      : %s (want=%s, mode=SPI%u, fmt=%s, hide_rdsr=%s)\r\n",
         mux_mode_name(mux_get_mode()),
+        mux_mode_name(mux_get_boot_mode()),
         mux_get_auto_serprog() ? "ON" : "OFF",
+        mux_get_debug_events() ? "ON" : "OFF",
         mux_rst_is_held() ? "HELD (in reset)" : "RELEASED (running)",
         mux_rst_is_active_high() ? "active-HIGH" : "active-LOW OD",
         (unsigned long)mux_rst_get_settle_ms(),
@@ -81,7 +121,13 @@ static void print_status(void)
         mux_get_sniff_enabled() ? "ON" : "OFF",
         (unsigned)spi_sniffer_get_spi_mode(),
         jedec_format_name(jedec_get_format()),
-        jedec_get_filter_rdsr() ? "ON" : "OFF",
+        jedec_get_filter_rdsr() ? "ON" : "OFF");
+
+    usb_cdc_printf(CDC_PORT_CLI,
+        "Sniff Stats  : txns=%lu bytes=%lu dropped=%lu empty_cs=%lu resync=%lu\r\n"
+        "Serprog Stats: ops=%lu tx=%luB rx=%luB err=%lu\r\n"
+        "Config Flash : %s (slot=%u/%u, seq=%lu)%s\r\n"
+        "USB CLI Drops: %lu B\r\n",
         (unsigned long)st.total_txns,
         (unsigned long)st.total_bytes,
         (unsigned long)st.dropped_txns,
@@ -91,6 +137,11 @@ static void print_status(void)
         (unsigned long)sp.bytes_written,
         (unsigned long)sp.bytes_read,
         (unsigned long)sp.errors,
+        ci.has_saved ? "saved" : "defaults",
+        (unsigned)ci.slot_index,
+        (unsigned)ci.total_slots,
+        (unsigned long)ci.seq,
+        ci.dirty ? " [MODIFIED - run 'cfg save']" : "",
         (unsigned long)usb_cdc_tx_drops(CDC_PORT_CLI));
 }
 
@@ -299,6 +350,63 @@ static void execute_line(char *line)
                 usb_cdc_printf(CDC_PORT_CLI, "OK -> SPI1 Master freq = %lu Hz\r\n",
                                (unsigned long)actual);
             }
+        }
+    } else if (strcmp(cmd, "debug") == 0) {
+        if (argc >= 2 && strcmp(argv[1], "on") == 0) {
+            mux_set_debug_events(true);
+            usb_cdc_puts(CDC_PORT_CLI, "OK -> Debug event logs ON\r\n");
+        } else if (argc >= 2 && strcmp(argv[1], "off") == 0) {
+            mux_set_debug_events(false);
+            usb_cdc_puts(CDC_PORT_CLI, "OK -> Debug event logs OFF\r\n");
+        } else {
+            usb_cdc_printf(CDC_PORT_CLI, "Debug events: %s (usage: debug on|off)\r\n",
+                           mux_get_debug_events() ? "ON" : "OFF");
+        }
+    } else if (strcmp(cmd, "cfg") == 0) {
+        if (argc < 2 || strcmp(argv[1], "show") == 0) {
+            print_cfg_show();
+        } else if (strcmp(argv[1], "save") == 0) {
+            cfg_save_result_t res = cfg_store_save();
+            cfg_info_t ci;
+            cfg_store_get_info(&ci);
+            if (res == CFG_SAVE_OK) {
+                usb_cdc_printf(CDC_PORT_CLI,
+                    "OK -> Saved to Flash (slot=%u/%u, seq=%lu)\r\n",
+                    (unsigned)ci.slot_index, (unsigned)ci.total_slots,
+                    (unsigned long)ci.seq);
+            } else if (res == CFG_SAVE_UNCHANGED) {
+                usb_cdc_puts(CDC_PORT_CLI, "OK -> No changes to save\r\n");
+            } else {
+                usb_cdc_puts(CDC_PORT_CLI, "ERROR -> Flash write/verify failed\r\n");
+            }
+        } else if (strcmp(argv[1], "load") == 0) {
+            bool from_flash = cfg_store_load();
+            if (from_flash) {
+                usb_cdc_puts(CDC_PORT_CLI, "OK -> Reloaded saved configuration from Flash\r\n");
+            } else {
+                usb_cdc_puts(CDC_PORT_CLI, "OK -> No saved config in Flash; restored defaults\r\n");
+            }
+        } else if (strcmp(argv[1], "reset") == 0) {
+            if (cfg_store_reset()) {
+                usb_cdc_puts(CDC_PORT_CLI, "OK -> Flash config erased and factory defaults restored\r\n");
+            } else {
+                usb_cdc_puts(CDC_PORT_CLI, "ERROR -> Flash erase failed (defaults applied in RAM)\r\n");
+            }
+        } else if (strcmp(argv[1], "boot") == 0 && argc >= 3) {
+            if (strcmp(argv[2], "a") == 0) {
+                mux_set_boot_mode(MUX_MODE_A);
+                usb_cdc_puts(CDC_PORT_CLI, "OK -> Boot mode = A (run 'cfg save' to persist)\r\n");
+            } else if (strcmp(argv[2], "b") == 0) {
+                mux_set_boot_mode(MUX_MODE_B);
+                usb_cdc_puts(CDC_PORT_CLI, "OK -> Boot mode = B (run 'cfg save' to persist)\r\n");
+            } else if (strcmp(argv[2], "off") == 0) {
+                mux_set_boot_mode(MUX_MODE_OFF);
+                usb_cdc_puts(CDC_PORT_CLI, "OK -> Boot mode = OFF (run 'cfg save' to persist)\r\n");
+            } else {
+                usb_cdc_puts(CDC_PORT_CLI, "Usage: cfg boot a | b | off\r\n");
+            }
+        } else {
+            usb_cdc_puts(CDC_PORT_CLI, "Usage: cfg show | save | load | reset | boot a|b|off\r\n");
         }
     } else {
         usb_cdc_printf(CDC_PORT_CLI, "Unknown command '%s'. Type 'help'.\r\n", cmd);

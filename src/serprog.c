@@ -43,12 +43,16 @@ static bool ensure_bus_b(void)
     if (mux_get_auto_serprog()) {
         mux_set_mode(MUX_MODE_B);
         s_auto_acquired = true;
-        usb_cdc_puts(CDC_PORT_CLI,
-                     "\r\n[SERPROG] Auto-switch -> B (target in RESET, SPI1 Master active)\r\n");
+        if (mux_get_debug_events()) {
+            usb_cdc_puts(CDC_PORT_CLI,
+                         "\r\n[SERPROG] Auto-switch -> B (target in RESET, SPI1 Master active)\r\n");
+        }
         return true;
     }
-    usb_cdc_puts(CDC_PORT_CLI,
-                 "\r\n[SERPROG] Rejected: MUX is in mode A (run 'mux b' or 'auto on')\r\n");
+    if (mux_get_debug_events()) {
+        usb_cdc_puts(CDC_PORT_CLI,
+                     "\r\n[SERPROG] Rejected: MUX is in mode A (run 'mux b' or 'auto on')\r\n");
+    }
     return false;
 }
 
@@ -57,12 +61,14 @@ static void release_if_auto(const char *reason)
     if (s_auto_acquired) {
         s_auto_acquired = false;
         mux_set_mode(MUX_MODE_A);
-        usb_cdc_printf(CDC_PORT_CLI,
-                       "[SERPROG] %s -> Auto-switch -> A (ops=%lu tx=%luB rx=%luB)\r\n",
-                       reason,
-                       (unsigned long)s_stats.spi_ops,
-                       (unsigned long)s_stats.bytes_written,
-                       (unsigned long)s_stats.bytes_read);
+        if (mux_get_debug_events()) {
+            usb_cdc_printf(CDC_PORT_CLI,
+                           "[SERPROG] %s -> Auto-switch -> A (ops=%lu tx=%luB rx=%luB)\r\n",
+                           reason,
+                           (unsigned long)s_stats.spi_ops,
+                           (unsigned long)s_stats.bytes_written,
+                           (unsigned long)s_stats.bytes_read);
+        }
     }
 }
 

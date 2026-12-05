@@ -34,4 +34,12 @@ bool        mux_get_auto_serprog(void);
 void        mux_set_sniff_enabled(bool enable);
 bool        mux_get_sniff_enabled(void);
 
+/* Startup mode applied on boot (persisted via cfg_store) */
+void        mux_set_boot_mode(mux_mode_t mode);
+mux_mode_t  mux_get_boot_mode(void);
+
+/* Verbose [SERPROG]/[MUX] event notifications on CLI Port 0 */
+void        mux_set_debug_events(bool enable);
+bool        mux_get_debug_events(void);
+
 #endif /* MUX_CTRL_H */

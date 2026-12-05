@@ -9,12 +9,15 @@
 #include <libopencm3/stm32/gpio.h>
 #include <libopencm3/stm32/rcc.h>
 
+static bool       s_initialized = false;
 static mux_mode_t s_mode = MUX_MODE_A;
+static mux_mode_t s_boot_mode = MUX_MODE_A;
 static bool       s_rst_held = false;
 static bool       s_rst_active_high = false;
 static uint32_t   s_rst_settle_ms = DEFAULT_RST_SETTLE_MS;
 static bool       s_auto_serprog = true;
 static bool       s_sniff_enabled = true;
+static bool       s_debug_events = true;
 
 static void wait_ms_with_usb(uint32_t ms)
 {
@@ -27,6 +30,9 @@ static void wait_ms_with_usb(uint32_t ms)
 static void apply_rst_pin(bool hold)
 {
     s_rst_held = hold;
+    if (!s_initialized) {
+        return;
+    }
     if (!s_rst_active_high) {
         /* Standard Active-LOW Open-Drain: LOW = hold in reset, HIGH = Hi-Z release */
         gpio_set_mode(TARGET_RST_PORT, GPIO_MODE_OUTPUT_2_MHZ,
@@ -72,7 +78,7 @@ void mux_init(void)
     rcc_periph_clock_enable(RCC_GPIOA);
     rcc_periph_clock_enable(RCC_GPIOB);
 
-    /* Ensure optional external MUX starts isolated (/OE=1) before selecting A */
+    /* Ensure optional external MUX starts isolated (/OE=1) before selecting channel */
     gpio_set(MUX_CTRL_PORT, MUX_OE_N_PIN);
     gpio_clear(MUX_CTRL_PORT, MUX_SEL_PIN);
     gpio_set_mode(MUX_CTRL_PORT, GPIO_MODE_OUTPUT_2_MHZ,
@@ -80,15 +86,29 @@ void mux_init(void)
 
     /* Guarantee SPI1 pins are Hi-Z at boot so we never interfere with target */
     spi_master_disable();
+    s_initialized = true;
 
-    /* Release TARGET_RST_N (Open-Drain Hi-Z) and start in Mode A (Target + Sniffer) */
-    apply_rst_pin(false);
-    ext_mux_set_sel(false);
-    ext_mux_set_oe(true);
-
-    s_mode = MUX_MODE_A;
-    if (s_sniff_enabled) {
-        spi_sniffer_start();
+    if (s_boot_mode == MUX_MODE_B) {
+        apply_rst_pin(true);
+        ext_mux_set_sel(true);
+        if (s_rst_settle_ms > 0U) {
+            delay_ms(s_rst_settle_ms);
+        }
+        ext_mux_set_oe(true);
+        spi_master_enable();
+        s_mode = MUX_MODE_B;
+    } else if (s_boot_mode == MUX_MODE_OFF) {
+        apply_rst_pin(true);
+        ext_mux_set_oe(false);
+        s_mode = MUX_MODE_OFF;
+    } else {
+        apply_rst_pin(false);
+        ext_mux_set_sel(false);
+        ext_mux_set_oe(true);
+        s_mode = MUX_MODE_A;
+        if (s_sniff_enabled) {
+            spi_sniffer_start();
+        }
     }
 }
 
@@ -230,7 +250,7 @@ bool mux_get_auto_serprog(void)
 void mux_set_sniff_enabled(bool enable)
 {
     s_sniff_enabled = enable;
-    if (s_mode == MUX_MODE_A) {
+    if (s_initialized && s_mode == MUX_MODE_A) {
         if (enable) {
             spi_sniffer_start();
         } else {
@@ -242,4 +262,27 @@ void mux_set_sniff_enabled(bool enable)
 bool mux_get_sniff_enabled(void)
 {
     return s_sniff_enabled;
+}
+
+void mux_set_boot_mode(mux_mode_t mode)
+{
+    if (mode != MUX_MODE_OFF && mode != MUX_MODE_A && mode != MUX_MODE_B) {
+        mode = MUX_MODE_A;
+    }
+    s_boot_mode = mode;
+}
+
+mux_mode_t mux_get_boot_mode(void)
+{
+    return s_boot_mode;
+}
+
+void mux_set_debug_events(bool enable)
+{
+    s_debug_events = enable;
+}
+
+bool mux_get_debug_events(void)
+{
+    return s_debug_events;
 }

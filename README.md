@@ -8,6 +8,7 @@ Over a single USB cable, one Blue Pill provides:
 - **In-circuit `flashrom` (`serprog`) programmer** up to 18 MHz, with automatic target `RESET` control.
 - **High-impedance (Hi-Z) passive SPI sniffer** using double-buffered ping-pong DMA with a real-time JEDEC / W25X40 command decoder.
 - **Logical bus / MUX controller** (`A` = Target + Sniffer, `B` = Programmer `serprog`, `OFF` = Hi-Z park), plus optional `MUX_SEL` / `/MUX_OE` outputs if you ever want to drive an external bus switch (e.g., `74CB3Q3257`).
+- **Persistent Flash configuration** stored in the last 1 KB page (`0x0800FC00`) with CRC32 validation and 32-slot append-only wear leveling.
 
 ---
 
@@ -119,9 +120,10 @@ Verify that both USB CDC ports enumerated on Linux:
 
 | Command | Description |
 | :--- | :--- |
-| `status` | Show active mode, `TARGET_RST` state, SPI frequency, and counters (`txns`, `dropped`, `resync`, `serprog`) |
+| `status` | Show active mode, `TARGET_RST` state, SPI frequency, config status, and counters (`txns`, `dropped`, `resync`, `serprog`) |
 | `mux a \| b \| off` | Manually switch between Target (`a`), Programmer (`b`), and safe Hi-Z park (`off`) |
 | `auto on \| off` | Enable/disable automatic `A ↔ B` switching when `flashrom` runs on `/dev/ttyACM1` (default: `on`) |
+| `debug on \| off` | Toggle verbose `[SERPROG]` event notifications on `/dev/ttyACM0` (default: `on`) |
 | `flash probe` | Temporarily switch to Mode B, read JEDEC ID + Status Register 1, and return to Mode A |
 | `flash id` | Read JEDEC ID + Status Register 1 while in Mode B |
 | `rst hold \| release \| pulse [ms]` | Manually control `TARGET_RST` (`PB10`) |
@@ -133,6 +135,8 @@ Verify that both USB CDC ports enumerated on Linux:
 | `sniff rdsr on \| off` | Filter out repetitive `0x05 RDSR` status polling noise |
 | `sniff stats \| clear` | Print or reset sniffer statistics and queue |
 | `freq <hz>` | Set default `SPI1` Master clock (`281250`..`18000000` Hz, default `9000000`) |
+| `cfg show \| save \| load \| reset` | View, persist, reload, or factory-reset settings stored in internal Flash (`0x0800FC00`) |
+| `cfg boot a \| b \| off` | Choose startup MUX mode applied on power-up (default: `a`) |
 
 ### 2. Flashing with `flashrom` (`/dev/ttyACM1`)
 
@@ -156,7 +160,8 @@ flashrom -p serprog:dev=/dev/ttyACM1:115200,spispeed=9M -c "W25X40" -w firmware.
 ├── platformio.ini          # PlatformIO configuration (bluepill_f103c8 + libopencm3)
 ├── include/
 │   ├── board_pins.h        # Pinout, DMA channels, and EXTI definitions
-│   ├── config.h            # Clock constants, buffer sizes, and defaults
+│   ├── config.h            # Clock constants, buffer sizes, Flash page addr, defaults
+│   ├── cfg_store.h         # Wear-leveled CRC32 internal Flash config storage
 │   ├── usb_cdc.h           # Dual USB CDC ACM (IAD) driver API
 │   ├── mux_ctrl.h          # Mode A/B/OFF state machine & TARGET_RST control
 │   ├── spi_master.h        # SPI1 Master driver & JEDEC diagnostic probes
