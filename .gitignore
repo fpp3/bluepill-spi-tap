@@ -1,0 +1,14 @@
+# PlatformIO build artifacts
+.pio/
+.vscode/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Editor / OS junk
+*.swp
+*.swo
+*~
+.DS_Store
