@@ -177,3 +177,10 @@ flashrom -p serprog:dev=/dev/ttyACM1:115200,spispeed=9M -c "W25X40" -w firmware.
 - **`flash probe` returns `FF FF FF` or `00 00 00`:** Check common GND, make sure the target board is powered and held in reset by `PB10`, and try lowering the SPI clock (`freq 2250000`).
 - **Bit-shifted or missing frames in the sniffer:** Try `sniff spi 3` (if your target uses SPI Mode 3) and inspect `status`. If `resync` climbs rapidly, the target has ultra-short `CS=HIGH` gaps (< 300 ns) or ringing/crosstalk on `PA4`—shorten jumper wires and strengthen the GND connection.
 - **Blue Pill fails to enumerate over USB:** Many generic Blue Pill boards ship with a `10 kΩ` resistor (`R10`) on `PA12` (`USB_DP`) instead of the USB-spec `1.5 kΩ`. Replacing `R10` with `1.5 kΩ` (or paralleling a `1.8 kΩ` resistor) fixes enumeration on strict USB hosts.
+
+---
+
+## AI-Assisted Development
+
+This project—including its firmware architecture, C implementation, Python host helper, and documentation—was built with AI assistance and iterated/verified on real STM32F103C8T6 Blue Pill and Winbond W25X40 hardware.
+
