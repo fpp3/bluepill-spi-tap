@@ -10,7 +10,7 @@
 
 /*
  * ============================================================================
- * Blue Pill (STM32F103C8T6) Pinout — Camino B (In-Circuit Serprog + Sniffer)
+ * Blue Pill (STM32F103C8T6) Pinout — In-Circuit Serprog + Passive Sniffer
  * ============================================================================
  *
  * USB FS (Dual Virtual UART: /dev/ttyACM0 = CLI/Sniffer, /dev/ttyACM1 = serprog):
@@ -27,7 +27,8 @@
  * Target Reset Control (Open-Drain, never drives 3.3V actively):
  *   PB10  -> TARGET_RST_N (connect to target MCU/SoC RESET pin)
  *
- * Optional External Bus-Switch Control (unused in Camino B, future-proof for 74CB3Q3257):
+ * Optional External Bus-Switch Control (unused in direct in-circuit wiring,
+ * ready if an external 74CB3Q3257 bus switch or relay is added):
  *   PB0   -> MUX_SEL  (0 = Bus A [Target], 1 = Bus B [Programmer])
  *   PB1   -> MUX_OE_N (0 = Enabled, 1 = Hi-Z isolated)
  *
